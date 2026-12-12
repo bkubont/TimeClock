@@ -1,0 +1,8 @@
+# The phone only shares its location over HTTPS.
+RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# The host deploys by cloning, so keep the Git folder off the web.
+RedirectMatch 404 /\.git

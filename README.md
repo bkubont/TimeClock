@@ -6,7 +6,11 @@ Phone-first web app for one business owner to record time on jobsites. Plain HTM
 
 It must be served over **HTTPS**, or the phone will not share its location.
 
-1. Upload `index.html`, `sw.js`, `manifest.webmanifest`, `css/`, `js/`, `icons/` (and `api/` for sync) to a folder or subdomain on your web host.
+Live copy: https://jobsite.advanced-treeservice.com. Hostinger redeploys it on every push to this branch. DNS is at Porkbun (`A` record, host `jobsite`).
+
+To host it elsewhere:
+
+1. Upload `.htaccess`, `index.html`, `sw.js`, `manifest.webmanifest`, `css/`, `js/`, `icons/` (and `api/` for sync) to a folder or subdomain on your web host.
 2. Open the address on your phone and allow location.
 3. Add it to the home screen. iPhone: Share, then **Add to Home Screen**. Android: menu, then **Install app**.
 4. Do all your clocking from that home-screen icon. On iPhone it keeps its own records, separate from the Safari tab.
