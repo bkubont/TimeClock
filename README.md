@@ -27,6 +27,7 @@ Records are merged both ways; the newest version of each record wins. Anyone wit
 ## Good to know
 
 - Records are saved on the phone first and work with no signal. Without sync, use **Settings, Download backup** regularly: clearing browser data erases them.
+- At clock-in the app watches GPS for up to 15 seconds and keeps the sharpest reading. A reading rougher than 70 m is not turned into an address.
 - Address lookup uses OpenStreetMap. Rural house numbers can be missing or wrong, so check the address on your first visit. Later visits within about 60 m reuse your corrected address.
 - The long-running timer warning appears when you open the app. It does not send a notification while the app is closed.
 - GPS is read only when you open the app or clock in. There is no continuous tracking.

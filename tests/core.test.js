@@ -126,3 +126,17 @@ test('merge keeps the newest version and combines duplicate jobsites', () => {
   assert.equal(c.entriesOf(phone).length, 3);
   assert.equal(c.sitesOf(phone).length, 2);
 });
+
+test('a weak GPS reading is not trusted, and a sharper one improves the jobsite', () => {
+  const s = c.emptyState();
+  const a = withVisit(s, '2026-12-01T08:00', '2026-12-01T09:00', '12 Lake St');
+  const site = s.sites[a.siteId];
+  Object.assign(site, { lat: FIX.lat, lng: FIX.lng, accuracy: 60 });
+  const weak = c.clockIn(s, at('2026-12-12T08:00'));
+  c.attachFix(s, weak.id, { ...FIX, accuracy: 400 }, NOW);
+  assert.equal(weak.siteId, null);
+  c.attachFix(s, weak.id, { ...FIX, lat: FIX.lat + 0.0001, accuracy: 8 }, NOW);
+  assert.equal(weak.siteId, a.siteId);
+  assert.equal(site.accuracy, 8);
+  assert.equal(site.lat, FIX.lat + 0.0001);
+});

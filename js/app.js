@@ -33,7 +33,12 @@ const clock = (ms) => {
 };
 const siteOf = (e) => state.sites[e.siteId];
 const titleOf = (e) =>
-  siteOf(e)?.address ?? (e.lat != null ? 'Address pending' : 'No address yet');
+  siteOf(e)?.address ?? (core.goodFix(e) ? 'Address pending' : 'No address yet');
+const metres = (m) => `${Math.round(m * 3.281)} ft`;
+const weakSignal = (fix) =>
+  fix.accuracy > 500
+    ? 'Your phone is only sharing a rough location. Turn on Precise Location in its settings.'
+    : `GPS signal is weak (within ${metres(fix.accuracy)}). Step outside or into the open and try again.`;
 
 // ---------- changes ----------
 
@@ -59,7 +64,7 @@ function refresh() {
 
 async function lookUpPending() {
   if (!navigator.onLine) return;
-  for (const e of core.entriesOf(state).filter((x) => !x.siteId && x.lat != null)) {
+  for (const e of core.entriesOf(state).filter((x) => !x.siteId && core.goodFix(x))) {
     try {
       const found = await reverseGeocode(e);
       if (!found) continue;
@@ -83,7 +88,7 @@ async function locateHere(force = false) {
     const fix = await getPosition();
     const near = core.findSiteNear(state, fix);
     let address = near?.address;
-    if (!address && navigator.onLine) address = (await reverseGeocode(fix).catch(() => null))?.address;
+    if (!address && core.goodFix(fix) && navigator.onLine) address = (await reverseGeocode(fix).catch(() => null))?.address;
     here = { status: 'ok', at: Date.now(), fix, address };
   } catch (e) {
     here = { status: 'error', message: e.message };
@@ -105,6 +110,7 @@ async function captureFix(entry) {
       if (s.entries[entry.id] && !s.entries[entry.id].deletedAt) core.attachFix(s, entry.id, fix);
     });
     refresh();
+    if (!core.goodFix(fix) && !state.entries[entry.id]?.siteId) toast(weakSignal(fix));
     await lookUpPending();
   } catch (e) {
     toast(`${e.message} Tap "Change address" to type it.`);
@@ -141,19 +147,26 @@ function home() {
   let where;
   if (active) {
     const site = siteOf(active);
+    const pending = core.goodFix(active)
+      ? 'Saved your GPS position. Address will be looked up.'
+      : active.lat != null ? weakSignal(active) : 'Getting a precise location…';
     where = html`<p class="label">Jobsite</p>
-      <p class="address">${site?.address ?? (active.lat != null ? 'Saved your GPS position. Address will be looked up.' : 'Waiting for location…')}</p>
+      <p class="address">${site?.address ?? pending}</p>
+      ${!site && !core.goodFix(active) && html`<button class="btn small" data-act="retry" data-id="${active.id}">Retry GPS</button>`}
       ${site?.name && html`<p>${site.name}</p>`}
       ${active.matchedBy && html`<p class="muted">Matched to a past jobsite.</p>`}
       <a class="btn small" href="#/entry/${active.id}">Change address</a>`;
   } else {
     const text = {
       idle: 'Location not checked yet',
-      locating: 'Finding your location…',
+      locating: 'Getting a precise location…',
       error: here.message,
-      ok: here.address ?? `GPS ${here.fix?.lat.toFixed(5)}, ${here.fix?.lng.toFixed(5)} (address needs a connection)`,
+      ok: here.address ?? (here.fix && !core.goodFix(here.fix)
+        ? weakSignal(here.fix)
+        : `GPS ${here.fix?.lat.toFixed(5)}, ${here.fix?.lng.toFixed(5)} (address needs a connection)`),
     }[here.status];
     where = html`<p class="label">You are at</p><p class="address">${text}</p>
+      ${here.status === 'ok' && html`<p class="muted">GPS accurate to about ${metres(here.fix.accuracy)}</p>`}
       <button class="btn small" data-act="locate">Refresh location</button>`;
   }
 
@@ -391,6 +404,11 @@ view.addEventListener('click', async (ev) => {
     if (act === 'in') await doClockIn();
     else if (act === 'out') await doClockOut();
     else if (act === 'locate') locateHere(true);
+    else if (act === 'retry') {
+      el.disabled = true;
+      el.textContent = 'Getting a precise location…';
+      captureFix({ id });
+    }
     else if (act === 'range') { filters.range = range; render(); }
     else if (act === 'csv') await saveFile(`jobsite-hours-${core.localDate(Date.now())}.csv`, '﻿' + core.toCSV(state, core.filterEntries(state, filters)), 'text/csv');
     else if (act === 'backup') await saveFile(`jobsite-backup-${core.localDate(Date.now())}.json`, JSON.stringify({ entries: state.entries, sites: state.sites }), 'application/json');

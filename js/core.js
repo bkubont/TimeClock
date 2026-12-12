@@ -1,8 +1,10 @@
 // All time-tracking rules. No DOM, storage or network, so it runs under `node --test`.
 
 export const NEAR_METERS = 60;
-export const GOOD_ACCURACY = 100;
+export const GOOD_ACCURACY = 70; // metres; anything rougher is not trusted for an address
 const FUTURE_SLACK = 5 * 60_000;
+
+export const goodFix = (fix) => fix?.lat != null && (fix.accuracy ?? 0) <= GOOD_ACCURACY;
 
 export const emptyState = () => ({
   version: 1,
@@ -60,7 +62,7 @@ export const findSiteByAddress = (state, address) =>
   sitesOf(state).find((s) => sameAddress(s.address, address)) ?? null;
 
 export function findSiteNear(state, fix) {
-  if (fix?.lat == null || (fix.accuracy ?? 0) > GOOD_ACCURACY) return null;
+  if (!goodFix(fix)) return null;
   let best = null;
   let bestDistance = NEAR_METERS;
   for (const site of sitesOf(state)) {
@@ -73,18 +75,21 @@ export function findSiteNear(state, fix) {
 
 function createSite(state, address, now) {
   const site = {
-    id: newId(), address: address.trim(), name: '', notes: '', lat: null, lng: null,
+    id: newId(), address: address.trim(), name: '', notes: '', lat: null, lng: null, accuracy: null,
     createdAt: now, updatedAt: now, deletedAt: null,
   };
   state.sites[site.id] = site;
   return site;
 }
 
-/** A jobsite learns its position from the first good GPS fix taken there. */
+/** A jobsite learns its position from good GPS fixes, and keeps the sharpest one taken there. */
 function teachPosition(state, entry, now) {
   const site = state.sites[entry.siteId];
-  if (site && site.lat == null && entry.lat != null && (entry.accuracy ?? 0) <= GOOD_ACCURACY) {
-    Object.assign(site, { lat: entry.lat, lng: entry.lng, updatedAt: now });
+  if (!site || !goodFix(entry)) return;
+  const sharper = (entry.accuracy ?? Infinity) < (site.accuracy ?? Infinity);
+  // The distance limit stops a visit filed under the wrong jobsite from dragging it away.
+  if (site.lat == null || (sharper && distanceMeters(site, entry) <= NEAR_METERS * 2)) {
+    Object.assign(site, { lat: entry.lat, lng: entry.lng, accuracy: entry.accuracy, updatedAt: now });
   }
 }
 
@@ -160,6 +165,7 @@ export function attachFix(state, id, fix, now = Date.now()) {
       entry.siteId = near.id;
       entry.matchedBy = 'gps';
       entry.original.address ||= near.address;
+      teachPosition(state, entry, now);
     }
   } else {
     teachPosition(state, entry, now);
