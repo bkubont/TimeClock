@@ -153,7 +153,9 @@ function home() {
     where = html`<p class="label">Jobsite</p>
       <p class="address">${site?.address ?? pending}</p>
       ${!site && !core.goodFix(active) && html`<button class="btn small" data-act="retry" data-id="${active.id}">Retry GPS</button>`}
-      ${site?.name && html`<p>${site.name}</p>`}
+      ${site?.name && html`<p><strong>${site.name}</strong></p>`}
+      ${site?.notes && html`<p class="note">${site.notes}</p>`}
+      ${site && html`<a class="btn small" href="#/site/${site.id}/edit">${site.name || site.notes ? 'Edit client & notes' : 'Add client name & notes'}</a>`}
       ${active.matchedBy && html`<p class="muted">Matched to a past jobsite.</p>`}
       <a class="btn small" href="#/entry/${active.id}">Change address</a>`;
   } else {
@@ -193,7 +195,9 @@ function done(id) {
   return html`<h1>Saved: ${dur(core.minutes(e))}</h1>
     <section class="card"><p class="address">${titleOf(e)}</p><p>${fmtTime(e.inAt)} – ${e.outAt && fmtTime(e.outAt)}</p></section>
     <form data-form="notes" data-id="${e.id}">
-      <label>Notes (optional)<textarea name="notes" rows="4">${e.notes}</textarea></label>
+      ${siteOf(e) && html`<label>Client name<input name="client" value="${siteOf(e).name}"></label>
+      <label>Jobsite notes (kept for every visit here)<textarea name="siteNotes" rows="3">${siteOf(e).notes}</textarea></label>`}
+      <label>Notes for this visit<textarea name="notes" rows="3">${e.notes}</textarea></label>
       <button class="btn primary">Done</button>
     </form>
     <a class="btn" href="#/entry/${e.id}">Edit times or address</a>`;
@@ -257,15 +261,15 @@ function history() {
       <label>From<input type="date" data-filter="from" value="${filters.from}"></label>
       <label>To<input type="date" data-filter="to" value="${filters.to}"></label></div>`}
     <label>Jobsite<select data-filter="siteId"><option value="">All jobsites</option>
-      ${sites.map((s) => html`<option value="${s.id}" ${s.id === filters.siteId && new Html('selected')}>${s.address}</option>`)}</select></label>
-    <input type="search" data-filter="q" value="${filters.q}" placeholder="Search address, customer, notes" aria-label="Search">
+      ${sites.map((s) => html`<option value="${s.id}" ${s.id === filters.siteId && new Html('selected')}>${s.name ? `${s.name} – ` : ''}${s.address}</option>`)}</select></label>
+    <input type="search" data-filter="q" value="${filters.q}" placeholder="Search address, client, notes" aria-label="Search">
     <div id="results">${historyList()}</div>
     <a class="btn" href="#/new">Add entry</a>`;
 }
 
 function siteList() {
   const needle = siteQuery.trim().toLowerCase();
-  const list = core.siteSummaries(state).filter((s) => `${s.site.address} ${s.site.name}`.toLowerCase().includes(needle));
+  const list = core.siteSummaries(state).filter((s) => `${s.site.address} ${s.site.name} ${s.site.notes}`.toLowerCase().includes(needle));
   if (!list.length) return html`<p class="muted">No jobsites yet. They appear after your first clock-in.</p>`;
   return html`<ul>${list.map((s) => html`<li><a class="row" href="#/site/${s.site.id}">
     <span class="grow"><strong>${s.site.name || s.site.address}</strong>
@@ -278,7 +282,7 @@ const sites = () => html`<h1>Jobsites</h1>
   <input type="search" data-sitesearch value="${siteQuery}" placeholder="Search jobsites" aria-label="Search jobsites">
   <div id="results">${siteList()}</div>`;
 
-function siteDetail(id) {
+function siteDetail(id, editing) {
   const s = core.siteSummaries(state).find((x) => x.site.id === id);
   if (!s) return notFound();
   return html`<h1>${s.site.name || s.site.address}</h1>
@@ -287,11 +291,11 @@ function siteDetail(id) {
       <dt>First visit</dt><dd>${fmtDate(s.first)}</dd><dt>Most recent</dt><dd>${fmtDate(s.last)}</dd></dl>
       ${s.site.notes && html`<p class="note">${s.site.notes}</p>`}
     </section>
-    <details><summary>Edit jobsite</summary>
+    <details ${editing && new Html('open')}><summary>${s.site.name || s.site.notes ? 'Edit client, notes or address' : 'Add client name & notes'}</summary>
       <form data-form="site" data-id="${s.site.id}">
+        <label>Client name<input name="name" value="${s.site.name}"></label>
+        <label>Jobsite notes<textarea name="notes" rows="3">${s.site.notes}</textarea></label>
         <label>Street address<input name="address" value="${s.site.address}" required></label>
-        <label>Customer or job name (optional)<input name="name" value="${s.site.name}"></label>
-        <label>Notes (optional)<textarea name="notes" rows="3">${s.site.notes}</textarea></label>
         <p class="error" role="alert"></p>
         <button class="btn primary">Save jobsite</button>
       </form></details>
@@ -320,13 +324,13 @@ const notFound = () => html`<p>That record is gone.</p><a class="btn" href="#/">
 // ---------- routing ----------
 
 function route() {
-  const [, name = '', id] = location.hash.split('/');
-  return { name, id };
+  const [, name = '', id, extra] = location.hash.split('/');
+  return { name, id, extra };
 }
 
 function render() {
-  const { name, id } = route();
-  const views = { '': home, history, sites, settings, new: () => entryForm(), entry: () => entryForm(id), done: () => done(id), site: () => siteDetail(id) };
+  const { name, id, extra } = route();
+  const views = { '': home, history, sites, settings, new: () => entryForm(), entry: () => entryForm(id), done: () => done(id), site: () => siteDetail(id, extra === 'edit') };
   view.innerHTML = (views[name] ?? home)().toString();
   const tab = { '': '', history: 'history', sites: 'sites', site: 'sites', settings: 'settings' }[name];
   for (const a of document.querySelectorAll('nav a')) a.toggleAttribute('aria-current', a.dataset.tab === tab);
@@ -433,7 +437,16 @@ view.addEventListener('submit', async (ev) => {
   const data = Object.fromEntries(new FormData(form));
   try {
     if (kind === 'notes') {
-      await change((s) => core.setNotes(s, id, data.notes));
+      const { client, siteNotes } = form.elements;
+      // Only write jobsite details that were actually typed here, so nothing newer gets blanked.
+      const typed = [client, siteNotes].some((f) => f && f.value !== f.defaultValue);
+      await change((s) => {
+        core.setNotes(s, id, data.notes);
+        if (typed) {
+          const site = s.sites[s.entries[id].siteId];
+          core.updateSite(s, site.id, { address: site.address, name: client.value, notes: siteNotes.value });
+        }
+      });
       location.hash = '#/';
     } else if (kind === 'entry') {
       const prev = id ? state.entries[id] : null;
@@ -448,6 +461,7 @@ view.addEventListener('submit', async (ev) => {
       location.hash = '#/';
     } else if (kind === 'site') {
       const site = await change((s) => core.updateSite(s, id, data));
+      toast('Jobsite saved.');
       if (location.hash === `#/site/${site.id}`) render();
       else location.hash = `#/site/${site.id}`;
     } else if (kind === 'settings') {

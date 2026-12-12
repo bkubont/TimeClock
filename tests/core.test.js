@@ -102,7 +102,7 @@ test('CSV quotes text and blocks formulas', () => {
   const e = withVisit(s, '2026-12-12T08:00', '2026-12-12T09:30', '1 A St, Petoskey');
   c.setNotes(s, e.id, '=SUM(1), "hi"', NOW);
   const csv = c.toCSV(s, c.entriesOf(s), NOW);
-  assert.match(csv, /2026-12-12,08:00,09:30,1\.50,1h 30m,"1 A St, Petoskey",,"'=SUM\(1\), ""hi""",,,yes/);
+  assert.match(csv, /2026-12-12,08:00,09:30,1\.50,1h 30m,"1 A St, Petoskey",,"'=SUM\(1\), ""hi""",,,,yes/);
 });
 
 test('renaming a jobsite to an existing address merges them', () => {

@@ -295,7 +295,7 @@ export function filterEntries(state, { range = 'all', from, to, siteId = '', q =
     if (siteId && e.siteId !== siteId) return false;
     if (!needle) return true;
     const site = state.sites[e.siteId];
-    return [site?.address, site?.name, e.notes].join(' ').toLowerCase().includes(needle);
+    return [site?.address, site?.name, site?.notes, e.notes].join(' ').toLowerCase().includes(needle);
   });
 }
 
@@ -337,7 +337,7 @@ function csvCell(value) {
 }
 
 export function toCSV(state, entries, now = Date.now()) {
-  const rows = [['Date', 'Clock In', 'Clock Out', 'Hours', 'Duration', 'Address', 'Customer/Job', 'Notes', 'Latitude', 'Longitude', 'Edited or manual']];
+  const rows = [['Date', 'Clock In', 'Clock Out', 'Hours', 'Duration', 'Address', 'Client', 'Visit Notes', 'Jobsite Notes', 'Latitude', 'Longitude', 'Edited or manual']];
   for (const e of [...entries].sort((a, b) => a.inAt - b.inAt)) {
     const site = state.sites[e.siteId];
     const m = minutes(e, now);
@@ -350,6 +350,7 @@ export function toCSV(state, entries, now = Date.now()) {
       site?.address ?? '',
       site?.name ?? '',
       e.notes,
+      site?.notes ?? '',
       e.lat ?? '',
       e.lng ?? '',
       // Adding a note is not a correction; changing a time or address is.
