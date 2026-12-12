@@ -20,6 +20,8 @@ To host it elsewhere:
 1. On the server, copy `api/config.sample.php` to `api/config.php` and set a random key of 20 characters or more.
 2. Enter the same key in the app under **Settings**.
 
+The live site already has its `config.php`; it exists only on the server.
+
 Records are merged both ways; the newest version of each record wins. Anyone with the key can read the records, so keep it private.
 
 ## Good to know
